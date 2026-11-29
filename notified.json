@@ -223,10 +223,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "草津温泉　ホテルヴィレッジ|2026-12-15": {
-    "status": "△",
-    "channel": "normal"
-  },
   "リソルの森|2026-12-09": {
     "status": "△",
     "channel": "normal"
@@ -236,6 +232,10 @@
     "channel": "normal"
   },
   "ホテルハーヴェスト浜名湖|2026-12-17": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト南紀田辺|2027-01-11": {
     "status": "△",
     "channel": "normal"
   }
