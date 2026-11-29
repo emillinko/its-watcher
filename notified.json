@@ -199,10 +199,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "リソルの森|2026-12-09": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2027-01-05": {
     "status": "○",
     "channel": "normal"
@@ -221,6 +217,10 @@
   },
   "ブルーベリーヒル勝浦|2027-01-11": {
     "status": "○",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト浜名湖|2026-12-10": {
+    "status": "△",
     "channel": "normal"
   }
 }
