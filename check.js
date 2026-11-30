@@ -1,4 +1,4 @@
-//不使用
+
 const { chromium } = require("playwright");
 
 (async () => {
@@ -21,38 +21,6 @@ const { chromium } = require("playwright");
   ];
 
   const allEmpty = [];
-
-  // ==========================================
-  // 今月を含めて3ヶ月
-  // ==========================================
-
-  const today = new Date();
-  const targetMonths = [];
-
-  for (let i = 0; i < 3; i++) {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth() + i,
-      1
-    );
-
-    targetMonths.push({
-      year: date.getFullYear(),
-      month: date.getMonth() + 1
-    });
-  }
-
-  console.log("================");
-  console.log("チェック対象月:");
-
-  for (const item of targetMonths) {
-    console.log(
-      item.year +
-      "年" +
-      String(item.month).padStart(2, "0") +
-      "月"
-    );
-  }
 
   try {
     // ==========================================
@@ -91,7 +59,7 @@ const { chromium } = require("playwright");
       });
 
       // ==========================================
-      // 現在の月を取得
+      // 表示月取得
       // ==========================================
 
       const getVisibleMonth = async () => {
@@ -121,60 +89,59 @@ const { chromium } = require("playwright");
         currentMonth
       );
 
-      // ==========================================
-      // 最初の対象月まで移動
-      // ==========================================
-
-      const firstTarget =
-        targetMonths[0];
-
-      const targetMonthText =
-        firstTarget.year +
-        "年" +
-        String(firstTarget.month).padStart(2, "0") +
-        "月";
-
-      let safety = 0;
-
-      while (
-        currentMonth &&
-        !currentMonth.includes(targetMonthText) &&
-        safety < 12
-      ) {
-        const nextButton =
-          page.locator(
-            'input.next-month:visible'
-          ).first();
-
-        await nextButton.waitFor({
-          state: "visible",
-          timeout: 10000
-        });
-
-        await nextButton.click();
-
-        await page.waitForTimeout(500);
-
-        currentMonth =
-          await getVisibleMonth();
-
-        console.log(
-          "移動後:",
-          currentMonth
-        );
-
-        safety++;
-      }
-
       if (!currentMonth) {
         throw new Error(
           "カレンダーの月を取得できませんでした"
         );
       }
 
-      if (!currentMonth.includes(targetMonthText)) {
+      // ==========================================
+      // 表示月を基準に3ヶ月設定
+      // ==========================================
+
+      const match =
+        currentMonth.match(
+          /(\d{4})年\s*(\d{1,2})月/
+        );
+
+      if (!match) {
         throw new Error(
-          "最初の対象月まで移動できませんでした"
+          "表示月の形式を認識できません: " +
+          currentMonth
+        );
+      }
+
+      const startYear =
+        Number(match[1]);
+
+      const startMonth =
+        Number(match[2]);
+
+      const targetMonths = [];
+
+      for (let i = 0; i < 3; i++) {
+        const date =
+          new Date(
+            startYear,
+            startMonth - 1 + i,
+            1
+          );
+
+        targetMonths.push({
+          year: date.getFullYear(),
+          month: date.getMonth() + 1
+        });
+      }
+
+      console.log("================");
+      console.log("チェック対象月:");
+
+      for (const item of targetMonths) {
+        console.log(
+          item.year +
+          "年" +
+          String(item.month).padStart(2, "0") +
+          "月"
         );
       }
 
@@ -184,19 +151,22 @@ const { chromium } = require("playwright");
 
       for (
         let monthIndex = 0;
-        monthIndex < 3;
+        monthIndex < targetMonths.length;
         monthIndex++
       ) {
         const target =
           targetMonths[monthIndex];
 
-        console.log("================");
-        console.log(
-          "月チェック: " +
+        const targetMonthText =
           target.year +
           "年" +
           String(target.month).padStart(2, "0") +
-          "月"
+          "月";
+
+        console.log("================");
+        console.log(
+          "月チェック: " +
+          targetMonthText
         );
 
         const calendar =
@@ -291,6 +261,7 @@ const { chromium } = require("playwright");
 
         // ========================================
         // 次の月へ
+        // ボタンが無効なら安全に終了
         // ========================================
 
         if (monthIndex < 2) {
@@ -299,14 +270,50 @@ const { chromium } = require("playwright");
               'input.next-month:visible'
             ).first();
 
-          await nextButton.waitFor({
-            state: "visible",
-            timeout: 10000
-          });
+          if (
+            await nextButton.count() === 0 ||
+            !(await nextButton.isEnabled())
+          ) {
+            console.log(
+              "翌月ボタンが無効のため、月チェックを終了します"
+            );
+            break;
+          }
 
           await nextButton.click();
 
           await page.waitForTimeout(500);
+
+          currentMonth =
+            await getVisibleMonth();
+
+          console.log(
+            "移動後:",
+            currentMonth
+          );
+
+          if (!currentMonth) {
+            console.log(
+              "次月の表示確認ができないため終了します"
+            );
+            break;
+          }
+
+          if (
+            !currentMonth.includes(
+              targetMonths[monthIndex + 1].year +
+              "年" +
+              String(
+                targetMonths[monthIndex + 1].month
+              ).padStart(2, "0") +
+              "月"
+            )
+          ) {
+            console.log(
+              "予定した翌月と異なるため終了します"
+            );
+            break;
+          }
         }
       }
     }
@@ -319,7 +326,7 @@ const { chromium } = require("playwright");
 
     if (allEmpty.length === 0) {
       console.log(
-        "3ヶ月間、空きなし"
+        "チェックした月に空きなし"
       );
     } else {
       console.log(
@@ -339,11 +346,11 @@ const { chromium } = require("playwright");
       // ========================================
 
       const webhookUrl =
-        process.env.DISCORD_WEBHOOK_URL_HARAYAMA;
+        process.env.DISCORD_WEBHOOK_URL_PRIVATE;
 
       if (!webhookUrl) {
         console.log(
-          "DISCORD_WEBHOOK_URL_HARAYAMA が設定されていません"
+          "DISCORD_WEBHOOK_URL_PRIVATE が設定されていません"
         );
       } else {
         let message =
