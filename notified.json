@@ -207,10 +207,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテル日航プリンセス京都|2026-12-16": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2026-12-18": {
     "status": "△",
     "channel": "normal"
@@ -219,7 +215,15 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテル日航プリンセス京都|2026-12-17": {
+  "草津温泉　ホテルヴィレッジ|2026-12-14": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ブルーベリーヒル勝浦|2026-12-12": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "日光千姫物語|2027-01-28": {
     "status": "△",
     "channel": "normal"
   }
