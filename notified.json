@@ -207,10 +207,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテルハーヴェスト伊東|2026-12-15": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ホテル日航プリンセス京都|2026-12-15": {
     "status": "△",
     "channel": "normal"
@@ -228,6 +224,10 @@
     "channel": "normal"
   },
   "伊香保温泉 ホテル天坊|2026-12-14": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ゆふいん山水館|2026-12-20": {
     "status": "△",
     "channel": "normal"
   }
