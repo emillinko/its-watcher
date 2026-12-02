@@ -179,22 +179,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ブルーベリーヒル勝浦|2027-01-05": {
-    "status": "○",
-    "channel": "normal"
-  },
-  "ブルーベリーヒル勝浦|2027-01-06": {
-    "status": "○",
-    "channel": "normal"
-  },
-  "ブルーベリーヒル勝浦|2027-01-07": {
-    "status": "○",
-    "channel": "normal"
-  },
-  "ブルーベリーヒル勝浦|2027-01-08": {
-    "status": "○",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2027-01-11": {
     "status": "○",
     "channel": "normal"
@@ -203,7 +187,11 @@
     "status": "△",
     "channel": "normal"
   },
-  "草津温泉　ホテルヴィレッジ|2026-12-16": {
+  "ブルーベリーヒル勝浦|2026-12-18": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト浜名湖|2026-12-21": {
     "status": "△",
     "channel": "normal"
   }
