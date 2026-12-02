@@ -223,10 +223,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテルハーヴェスト伊東|2026-12-14": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2026-12-18": {
     "status": "△",
     "channel": "normal"
@@ -236,6 +232,10 @@
     "channel": "normal"
   },
   "ホテル日航プリンセス京都|2026-12-16": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "トスラブ館山ルアーナ|2026-12-14": {
     "status": "△",
     "channel": "normal"
   }
