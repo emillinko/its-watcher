@@ -207,10 +207,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテルハーヴェスト伊東|2026-12-14": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ホテル琵琶レイクオーツカ|2026-12-15": {
     "status": "△",
     "channel": "normal"
@@ -239,7 +235,19 @@
     "status": "○",
     "channel": "normal"
   },
-  "トスラブ館山ルアーナ|2026-12-14": {
+  "トスラブ箱根和奏林|2026-12-14": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "トスラブ箱根和奏林|2026-12-16": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト那須|2026-12-16": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "伊香保温泉 ホテル天坊|2026-12-14": {
     "status": "△",
     "channel": "normal"
   }
