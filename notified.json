@@ -199,10 +199,6 @@
     "status": "○",
     "channel": "normal"
   },
-  "ホテルハーヴェスト南紀田辺|2026-12-20": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ホテルハーヴェスト南紀田辺|2026-12-23": {
     "status": "△",
     "channel": "normal"
@@ -224,6 +220,14 @@
     "channel": "normal"
   },
   "鳴子温泉　湯元　吉祥|2026-12-16": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "トスラブ箱根和奏林|2026-12-15": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "伊香保温泉 ホテル天坊|2026-12-15": {
     "status": "△",
     "channel": "normal"
   }
