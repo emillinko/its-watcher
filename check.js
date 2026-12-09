@@ -17,7 +17,8 @@ const { chromium } = require("playwright");
 
   const hotels = [
     //"フルーツパーク富士屋ホテル",
-    "ラビスタ富士河口湖"
+    "ラビスタ富士河口湖",
+    "ホテルハーヴェスト旧軽井沢",
   ];
 
   const allEmpty = [];
