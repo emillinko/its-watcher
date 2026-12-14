@@ -63,10 +63,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ホテルハーヴェスト斑尾|2026-12-24": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2027-01-06": {
     "status": "○",
     "channel": "normal"
@@ -151,23 +147,7 @@
     "status": "○",
     "channel": "normal"
   },
-  "トスラブ箱根和奏林|2026-12-23": {
-    "status": "△",
-    "channel": "normal"
-  },
-  "ホテルハーヴェスト伊東|2026-12-24": {
-    "status": "△",
-    "channel": "normal"
-  },
-  "ブルーベリーヒル勝浦|2026-12-28": {
-    "status": "△",
-    "channel": "normal"
-  },
   "日光千姫物語|2026-12-22": {
-    "status": "△",
-    "channel": "normal"
-  },
-  "ホテルハーヴェスト鬼怒川|2026-12-24": {
     "status": "△",
     "channel": "normal"
   }
