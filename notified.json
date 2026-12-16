@@ -135,12 +135,12 @@
     "status": "△",
     "channel": "normal"
   },
-  "トスラブ箱根和奏林|2026-12-23": {
-    "status": "△",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2026-12-20": {
     "status": "○",
+    "channel": "normal"
+  },
+  "ブルーベリーヒル勝浦|2027-01-10": {
+    "status": "△",
     "channel": "normal"
   }
 }
