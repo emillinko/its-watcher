@@ -47,10 +47,6 @@
     "status": "△",
     "channel": "normal"
   },
-  "ブルーベリーヒル勝浦|2026-12-20": {
-    "status": "○",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2027-01-06": {
     "status": "○",
     "channel": "normal"
@@ -133,6 +129,18 @@
   },
   "ブルーベリーヒル勝浦|2027-01-31": {
     "status": "○",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト那須|2027-01-13": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ホテルハーヴェスト斑尾|2027-01-06": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ブルーベリーヒル勝浦|2026-12-26": {
+    "status": "△",
     "channel": "normal"
   }
 }
