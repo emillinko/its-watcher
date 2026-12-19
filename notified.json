@@ -1,8 +1,4 @@
 {
-  "ブルーベリーヒル勝浦|2026-12-23": {
-    "status": "○",
-    "channel": "normal"
-  },
   "ブルーベリーヒル勝浦|2026-12-24": {
     "status": "△",
     "channel": "normal"
@@ -128,6 +124,10 @@
     "channel": "normal"
   },
   "ブルーベリーヒル勝浦|2027-01-29": {
+    "status": "△",
+    "channel": "normal"
+  },
+  "ブルーベリーヒル勝浦|2027-01-03": {
     "status": "△",
     "channel": "normal"
   }
