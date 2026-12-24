@@ -118,7 +118,11 @@ const fs = require("fs");
         waitUntil: "domcontentloaded",
         timeout: 60000
       });
-
+      
+      console.log("アクセス後URL:", page.url());
+      console.log("画面タイトル:", await page.title());
+      console.log("画面本文:", (await page.locator("body").innerText()).slice(0, 500));
+      
       const link = page
         .getByText(facility, {
           exact: true
