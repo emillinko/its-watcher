@@ -37,6 +37,17 @@ const { chromium } = require("playwright");
         timeout: 60000
       });
 
+      console.log("現在のURL:", page.url());
+      
+      console.log(
+        "フレーム一覧:",
+        page.frames().map(f => f.url())
+      );
+      
+      console.log(
+        "ページHTML:",
+        (await page.locator("body").innerHTML()).slice(0, 3000)
+      );
       console.log("アクセス後URL:", page.url());
       console.log("画面タイトル:", await page.title());
       console.log("画面本文:", (await page.locator("body").innerText()).slice(0, 500));
