@@ -28,7 +28,6 @@ function addDays(date, days) {
   return result;
 }
 
-// 日本時間の日付を取得
 function getTokyoDate() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Tokyo",
@@ -48,16 +47,6 @@ function getTokyoDate() {
     Number(values.month) - 1,
     Number(values.day)
   );
-}
-
-// 今日以降で最初の日曜日を取得
-function getFirstSunday(date) {
-  const result = new Date(date);
-  const daysUntilSunday = (7 - result.getDay()) % 7;
-
-  result.setDate(result.getDate() + daysUntilSunday);
-
-  return result;
 }
 
 function getTimeText(epoch) {
@@ -80,9 +69,7 @@ function formatSlot(slot) {
     weekday: "short"
   }).format(date);
 
-  const timeText = getTimeText(slot.epoch);
-
-  return dateText + " " + timeText;
+  return dateText + " " + getTimeText(slot.epoch);
 }
 
 // =====================================
@@ -181,7 +168,7 @@ async function sendDiscord(slots) {
 }
 
 // =====================================
-// TableCheck API取得
+// 指定した1日分のAPI取得
 // =====================================
 
 async function fetchAvailability(
@@ -189,7 +176,8 @@ async function fetchAvailability(
   info,
   requestDate
 ) {
-  console.log("取得中: " + requestDate);
+  console.log("");
+  console.log("取得日: " + requestDate);
 
   const order =
     info.requestData.reservation.orders_attributes[0];
@@ -235,17 +223,20 @@ async function fetchAvailability(
       credentials: "same-origin"
     });
 
-    let data = {};
+    const responseText = await response.text();
+
+    let body;
 
     try {
-      data = await response.json();
+      body = JSON.parse(responseText);
     } catch (error) {
-      data = {};
+      body = null;
     }
 
     return {
       status: response.status,
-      data: data
+      body: body,
+      responseText: responseText.slice(0, 1000)
     };
   }, {
     token: info.token,
@@ -258,6 +249,8 @@ async function fetchAvailability(
     startDate: requestDate
   });
 
+  console.log("HTTP:", result.status);
+
   if (result.status !== 200) {
     throw new Error(
       "APIエラー: " +
@@ -267,17 +260,34 @@ async function fetchAvailability(
     );
   }
 
+  const slots = result.body?.data?.slots;
+
   if (
-    !result.data ||
-    !result.data.data ||
-    !result.data.data.slots
+    !slots ||
+    typeof slots !== "object" ||
+    Array.isArray(slots)
   ) {
     throw new Error(
-      "空席データを取得できません: " + requestDate
+      "空席データの形式が不正です: " +
+      requestDate +
+      " / " +
+      result.responseText
     );
   }
 
-  return result.data.data.slots;
+  const returnedDates = Object.keys(slots).sort();
+
+  console.log(
+    "API返却日: " +
+    (result.body.queried_date || "不明")
+  );
+
+  console.log(
+    "返却された日付: " +
+    (returnedDates.join(", ") || "なし")
+  );
+
+  return slots;
 }
 
 // =====================================
@@ -303,7 +313,7 @@ async function fetchAvailability(
     });
 
     // =================================
-    // 通信ログ
+    // 通信リクエストの確認
     // =================================
 
     page.on("request", (request) => {
@@ -334,73 +344,6 @@ async function fetchAvailability(
       params.delete("authenticity_token");
 
       console.log("条件:", params.toString());
-    });
-
-    page.on("response", async (response) => {
-      if (
-        !response.url().includes("/available/timetable")
-      ) {
-        return;
-      }
-
-      console.log("");
-      console.log(
-        "===== TableCheck通信レスポンス ====="
-      );
-
-      console.log(
-        "区分: " +
-        (manualCheckStarted
-          ? "スクリプト取得"
-          : "画面側")
-      );
-
-      console.log("HTTP:", response.status());
-
-      try {
-        const body = await response.json();
-        const slots = body?.data?.slots;
-
-        if (!slots) {
-          console.log("空席データなし");
-          console.log(
-            JSON.stringify(body).slice(0, 1500)
-          );
-          return;
-        }
-
-        for (const date of Object.keys(slots).sort()) {
-          const breakfast = [];
-
-          for (
-            const [epoch, slot]
-            of Object.entries(slots[date])
-          ) {
-            if (slot.meal !== "breakfast") {
-              continue;
-            }
-
-            const time = getTimeText(epoch);
-
-            breakfast.push(
-              time +
-              " / available: " +
-              slot.available
-            );
-          }
-
-          if (breakfast.length > 0) {
-            console.log(
-              date + " " + breakfast.join(" | ")
-            );
-          }
-        }
-      } catch (error) {
-        console.log(
-          "レスポンス解析失敗:",
-          error.message
-        );
-      }
     });
 
     // =================================
@@ -507,122 +450,59 @@ async function fetchAvailability(
     console.log("====================================");
 
     // =================================
-    // 毎週日曜日を基準に取得
+    // 土日の日付を1日ずつ作成
     // =================================
 
-    const requestDates = [];
+    const targetDates = [];
 
-    let sunday = getFirstSunday(today);
+    for (
+      let date = new Date(today);
+      date <= endDate;
+      date = addDays(date, 1)
+    ) {
+      const day = date.getDay();
 
-    // 最終土曜日も取得できるよう、
-    // 対象期限の翌日曜日まで確認する
-    const lastSunday = addDays(endDate, 1);
-
-    while (sunday <= lastSunday) {
-      requestDates.push(formatDate(sunday));
-      sunday = addDays(sunday, 7);
+      if (day === 0 || day === 6) {
+        targetDates.push(formatDate(date));
+      }
     }
 
+    const targetDateSet = new Set(targetDates);
+
     console.log("");
-    console.log("週ごとの空席情報を取得します");
-    console.log("日曜日基準で確認します");
-    console.log("取得回数: " + requestDates.length);
-    console.log("");
+    console.log("日付ごとに空席情報を取得します");
+    console.log("土日の日付数: " + targetDates.length);
+    console.log(
+      "確認する日付: " + targetDates.join(", ")
+    );
+
+    // =================================
+    // 日付ごとにAPIを取得
+    // =================================
 
     const allSlots = {};
     const confirmedDates = new Set();
 
     manualCheckStarted = true;
 
-    for (const requestDate of requestDates) {
-      // 日曜日を指定して土日を取得
-      let slots = await fetchAvailability(
+    for (const requestDate of targetDates) {
+      const slots = await fetchAvailability(
         page,
         info,
         requestDate
       );
 
-      let returnedDates = Object.keys(slots);
+      const returnedDates = Object.keys(slots);
 
-      console.log(
-        "  取得した日付一覧: " +
-        returnedDates.join(", ")
-      );
-
-      // データが空なら翌日の月曜日でも再確認
-      if (returnedDates.length === 0) {
-        const retryDate = formatDate(
-          addDays(
-            new Date(
-              Number(requestDate.slice(0, 4)),
-              Number(requestDate.slice(5, 7)) - 1,
-              Number(requestDate.slice(8, 10))
-            ),
-            1
-          )
-        );
-
-        console.log(
-          "  データが空のため翌日でも再確認: " +
-          retryDate
-        );
-
-        const retrySlots = await fetchAvailability(
-          page,
-          info,
-          retryDate
-        );
-
-        const retryDates = Object.keys(retrySlots);
-
-        console.log(
-          "  再確認で取得した日付一覧: " +
-          retryDates.join(", ")
-        );
-
-        slots = {
-          ...slots,
-          ...retrySlots
-        };
-
-        returnedDates = Object.keys(slots);
-      }
-
-      console.log(
-        "  最終取得日付数: " + returnedDates.length
-      );
-
-      if (returnedDates.length === 0) {
-        console.log(
-          "  この週は日付データを確認できませんでした"
-        );
-      }
-
-      // =================================
-      // 空席データを集約
-      // =================================
+      let foundTargetDate = false;
 
       for (const date of returnedDates) {
-        if (date < todayText || date > endText) {
+        // 今回の確認対象日以外は除外
+        if (!targetDateSet.has(date)) {
           continue;
         }
 
-        const dateParts = date.split("-");
-
-        const dateObject = new Date(
-          Number(dateParts[0]),
-          Number(dateParts[1]) - 1,
-          Number(dateParts[2])
-        );
-
-        const day = dateObject.getDay();
-
-        // 土日以外は対象外
-        if (day !== 0 && day !== 6) {
-          continue;
-        }
-
-        // APIから日付が返ったことを記録
+        foundTargetDate = true;
         confirmedDates.add(date);
 
         const daySlots = slots[date] || {};
@@ -630,7 +510,7 @@ async function fetchAvailability(
         for (const epoch in daySlots) {
           const slot = daySlots[epoch];
 
-          if (slot.meal !== "breakfast") {
+          if (!slot || slot.meal !== "breakfast") {
             continue;
           }
 
@@ -641,15 +521,34 @@ async function fetchAvailability(
           }
 
           const key = date + "_" + epoch;
+          const isAvailable = slot.available === true;
 
-          allSlots[key] = {
-            key: key,
-            date: date,
-            epoch: Number(epoch),
-            available: slot.available === true
-          };
+          if (!allSlots[key]) {
+            allSlots[key] = {
+              key: key,
+              date: date,
+              epoch: Number(epoch),
+              available: isAvailable
+            };
+          } else {
+            // 複数回の取得結果が異なる場合、
+            // いずれかで空席なら空席として扱う
+            allSlots[key].available =
+              allSlots[key].available || isAvailable;
+          }
         }
       }
+
+      if (!foundTargetDate) {
+        console.log(
+          "指定日 " +
+          requestDate +
+          " のデータは返却されませんでした"
+        );
+      }
+
+      // 連続アクセスを少しだけ間隔を空ける
+      await page.waitForTimeout(300);
     }
 
     // =================================
@@ -683,15 +582,28 @@ async function fetchAvailability(
       );
     }
 
+    const missingDates = targetDates.filter((date) => {
+      return !confirmedDates.has(date);
+    });
+
     console.log("");
     console.log(
       "確認できた土日の日付数: " +
-      confirmedDates.size
+      confirmedDates.size +
+      " / " +
+      targetDates.length
     );
+
+    console.log(
+      "データ未確認の日付: " +
+      (missingDates.join(", ") || "なし")
+    );
+
     console.log(
       "取得した対象時間枠数: " +
       results.length
     );
+
     console.log(
       "現在の空席数: " +
       availableSlots.length
@@ -740,18 +652,17 @@ async function fetchAvailability(
     }
 
     // =================================
-    // 履歴更新
+    // 通知履歴保存
     // =================================
 
-    // APIから日付データが返らなかった週の履歴は残す
+    // 未確認の日付は以前の履歴を残す
     const preservedKeys = previousKeys.filter((key) => {
       const date = key.slice(0, 10);
 
       return !confirmedDates.has(date);
     });
 
-    // 確認できた日付の現在の空席と、
-    // 未確認日付の既存履歴を合わせる
+    // 確認できた日付は現在の空席状態に更新
     const nextHistory = [
       ...new Set([
         ...preservedKeys,
