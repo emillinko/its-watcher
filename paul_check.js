@@ -7,6 +7,9 @@ const URL =
 
 const HISTORY_FILE = "paul_notified.json";
 
+// スクリプトによるAPI取得開始前かどうか
+let manualCheckStarted = false;
+
 function formatDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -164,6 +167,89 @@ async function sendDiscord(slots) {
       timezoneId: "Asia/Tokyo"
     });
 
+    // =====================================
+    // TableCheckの空席確認通信を診断する
+    // =====================================
+
+    page.on("request", (request) => {
+      if (!request.url().includes("/available/timetable")) {
+        return;
+      }
+
+      try {
+        const requestUrl = new URL(request.url());
+
+        // 認証トークンはログに出さない
+        requestUrl.searchParams.delete("authenticity_token");
+
+        console.log("");
+        console.log("===== TableCheck通信リクエスト =====");
+        console.log(
+          "区分: " +
+          (manualCheckStarted ? "スクリプト取得" : "画面側")
+        );
+        console.log("URL:", requestUrl.pathname);
+        console.log("条件:", requestUrl.searchParams.toString());
+      } catch (error) {
+        console.log("リクエストURL解析失敗:", error.message);
+      }
+    });
+
+    page.on("response", async (response) => {
+      if (!response.url().includes("/available/timetable")) {
+        return;
+      }
+
+      console.log("");
+      console.log("===== TableCheck通信レスポンス =====");
+      console.log(
+        "区分: " +
+        (manualCheckStarted ? "スクリプト取得" : "画面側")
+      );
+      console.log("HTTP:", response.status());
+
+      try {
+        const body = await response.json();
+        const slots = body?.data?.slots;
+
+        if (!slots) {
+          console.log("空席データなし");
+          console.log(JSON.stringify(body).slice(0, 1500));
+          return;
+        }
+
+        for (const date of Object.keys(slots).sort()) {
+          const breakfast = [];
+
+          for (const [epoch, slot] of Object.entries(slots[date])) {
+            if (slot.meal !== "breakfast") continue;
+
+            const time = new Intl.DateTimeFormat("ja-JP", {
+              timeZone: "Asia/Tokyo",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false
+            }).format(Number(epoch) * 1000);
+
+            breakfast.push(
+              time + " / available: " + slot.available
+            );
+          }
+
+          if (breakfast.length > 0) {
+            console.log(
+              date + " " + breakfast.join(" | ")
+            );
+          }
+        }
+      } catch (error) {
+        console.log(
+          "レスポンス解析失敗:",
+          error.message
+        );
+      }
+    });
+
     console.log("TableCheckに接続します");
 
     await page.goto(URL, {
@@ -218,7 +304,9 @@ async function sendDiscord(slots) {
       info.requestData.reservation.orders_attributes[0];
 
     if (!order || !order.menu_item_id) {
-      throw new Error("モーニングビュッフェのメニュー情報を取得できません");
+      throw new Error(
+        "モーニングビュッフェのメニュー情報を取得できません"
+      );
     }
 
     const today = getTokyoDate();
@@ -232,18 +320,12 @@ async function sendDiscord(slots) {
     const todayText = formatDate(today);
     const endText = formatDate(endDate);
 
-    // 翌月の年月を取得
-    const nextMonthPrefix = formatDate(
-      new Date(today.getFullYear(), today.getMonth() + 1, 1)
-    ).slice(0, 7);
-
     console.log("");
     console.log("====================================");
     console.log("PAUL四谷 モーニングビュッフェ空席チェック");
     console.log("対象期間: " + todayText + " ～ " + endText);
     console.log("人数: 大人2名");
     console.log("対象: 土日・朝食");
-    console.log("診断対象月: " + nextMonthPrefix);
     console.log("====================================");
 
     const allSlots = {};
@@ -260,19 +342,13 @@ async function sendDiscord(slots) {
     console.log("取得回数: " + requestDates.length);
     console.log("");
 
+    // ここからスクリプト自身のAPI取得
+    manualCheckStarted = true;
+
     for (let i = 0; i < requestDates.length; i++) {
       const requestDate = requestDates[i];
 
       console.log("取得中: " + requestDate);
-
-      // APIに渡す条件を記録
-      console.log("  APIリクエスト条件:", {
-        date: requestDate,
-        adult: info.requestData.reservation.num_people_adult,
-        baby: info.requestData.reservation.num_people_baby || "",
-        menuId: order.menu_item_id,
-        groupOrder: order.is_group_order
-      });
 
       const result = await page.evaluate(async (params) => {
         const query = new URLSearchParams();
@@ -369,33 +445,6 @@ async function sendDiscord(slots) {
         " / 日付数: " +
         Object.keys(slots).length
       );
-
-      // 翌月のデータを詳しく記録
-      for (const date of Object.keys(slots)) {
-        if (date.startsWith(nextMonthPrefix)) {
-          console.log(
-            "===== 翌月 APIデータ: " + date + " ====="
-          );
-
-          for (const epoch in slots[date]) {
-            const slot = slots[date][epoch];
-
-            const time = new Intl.DateTimeFormat("ja-JP", {
-              timeZone: "Asia/Tokyo",
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false
-            }).format(new Date(Number(epoch) * 1000));
-
-            console.log(
-              time +
-              " / meal: " + slot.meal +
-              " / available: " + slot.available +
-              " / seconds: " + slot.seconds
-            );
-          }
-        }
-      }
 
       for (const date in slots) {
         if (date < todayText || date > endText) {
