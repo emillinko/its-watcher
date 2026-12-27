@@ -258,6 +258,14 @@ async function sendDiscord(slots) {
       const requestDate = requestDates[i];
 
       console.log("取得中: " + requestDate);
+    
+      console.log("  APIリクエスト条件:", {
+        date: requestDate,
+        adult: info.requestData.reservation.num_people_adult,
+        baby: info.requestData.reservation.num_people_baby || "",
+        menuId: order.menu_item_id,
+        groupOrder: order.is_group_order
+      });
 
       const result = await page.evaluate(async (params) => {
         const query = new URLSearchParams();
