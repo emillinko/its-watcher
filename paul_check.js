@@ -343,6 +343,10 @@ async function sendDiscord(slots) {
 
       const slots = result.data.data.slots;
       console.log("  取得した日付一覧: " + Object.keys(slots).join(", "));
+      if (requestDate === "2027-01-24") {
+        console.log("===== 1月24日 API生データ =====");
+        console.log(JSON.stringify(slots[requestDate], null, 2));
+      }
 
       console.log(
         "  返却日: " +
