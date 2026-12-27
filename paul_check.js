@@ -232,12 +232,18 @@ async function sendDiscord(slots) {
     const todayText = formatDate(today);
     const endText = formatDate(endDate);
 
+    // 翌月の年月を取得
+    const nextMonthPrefix = formatDate(
+      new Date(today.getFullYear(), today.getMonth() + 1, 1)
+    ).slice(0, 7);
+
     console.log("");
     console.log("====================================");
     console.log("PAUL四谷 モーニングビュッフェ空席チェック");
     console.log("対象期間: " + todayText + " ～ " + endText);
     console.log("人数: 大人2名");
     console.log("対象: 土日・朝食");
+    console.log("診断対象月: " + nextMonthPrefix);
     console.log("====================================");
 
     const allSlots = {};
@@ -258,7 +264,8 @@ async function sendDiscord(slots) {
       const requestDate = requestDates[i];
 
       console.log("取得中: " + requestDate);
-    
+
+      // APIに渡す条件を記録
       console.log("  APIリクエスト条件:", {
         date: requestDate,
         adult: info.requestData.reservation.num_people_adult,
@@ -350,11 +357,11 @@ async function sendDiscord(slots) {
       }
 
       const slots = result.data.data.slots;
-      console.log("  取得した日付一覧: " + Object.keys(slots).join(", "));
-      if (requestDate === "2027-01-24") {
-        console.log("===== 1月24日 API生データ =====");
-        console.log(JSON.stringify(slots[requestDate], null, 2));
-      }
+
+      console.log(
+        "  取得した日付一覧: " +
+        Object.keys(slots).join(", ")
+      );
 
       console.log(
         "  返却日: " +
@@ -362,6 +369,33 @@ async function sendDiscord(slots) {
         " / 日付数: " +
         Object.keys(slots).length
       );
+
+      // 翌月のデータを詳しく記録
+      for (const date of Object.keys(slots)) {
+        if (date.startsWith(nextMonthPrefix)) {
+          console.log(
+            "===== 翌月 APIデータ: " + date + " ====="
+          );
+
+          for (const epoch in slots[date]) {
+            const slot = slots[date][epoch];
+
+            const time = new Intl.DateTimeFormat("ja-JP", {
+              timeZone: "Asia/Tokyo",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false
+            }).format(new Date(Number(epoch) * 1000));
+
+            console.log(
+              time +
+              " / meal: " + slot.meal +
+              " / available: " + slot.available +
+              " / seconds: " + slot.seconds
+            );
+          }
+        }
+      }
 
       for (const date in slots) {
         if (date < todayText || date > endText) {
