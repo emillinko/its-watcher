@@ -7,7 +7,6 @@ const URL =
 
 const HISTORY_FILE = "paul_notified.json";
 
-// スクリプトによるAPI取得開始前かどうか
 let manualCheckStarted = false;
 
 function formatDate(date) {
@@ -168,7 +167,7 @@ async function sendDiscord(slots) {
     });
 
     // =====================================
-    // TableCheckの空席確認通信を診断する
+    // TableCheckの通信を診断する
     // =====================================
 
     page.on("request", (request) => {
@@ -176,23 +175,23 @@ async function sendDiscord(slots) {
         return;
       }
 
-      try {
-        const requestUrl = new URL(request.url());
+      console.log("");
+      console.log("===== TableCheck通信リクエスト =====");
+      console.log(
+        "区分: " +
+        (manualCheckStarted ? "スクリプト取得" : "画面側")
+      );
 
-        // 認証トークンはログに出さない
-        requestUrl.searchParams.delete("authenticity_token");
+      // URLコンストラクタを使わずにクエリを解析
+      const rawUrl = request.url();
+      const queryString = rawUrl.split("?")[1] || "";
 
-        console.log("");
-        console.log("===== TableCheck通信リクエスト =====");
-        console.log(
-          "区分: " +
-          (manualCheckStarted ? "スクリプト取得" : "画面側")
-        );
-        console.log("URL:", requestUrl.pathname);
-        console.log("条件:", requestUrl.searchParams.toString());
-      } catch (error) {
-        console.log("リクエストURL解析失敗:", error.message);
-      }
+      const params = new URLSearchParams(queryString);
+
+      // 認証トークンはログに出さない
+      params.delete("authenticity_token");
+
+      console.log("条件:", params.toString());
     });
 
     page.on("response", async (response) => {
@@ -249,6 +248,10 @@ async function sendDiscord(slots) {
         );
       }
     });
+
+    // =====================================
+    // TableCheckに接続
+    // =====================================
 
     console.log("TableCheckに接続します");
 
