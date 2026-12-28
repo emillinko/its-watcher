@@ -19,12 +19,47 @@ const HISTORY_FILE = "joetsu_notified.json";
 async function main() {
   console.log("ホテルグリーンプラザ上越 空室チェック開始");
 
-  const response = await fetch(API_URL, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": "Mozilla/5.0"
-    }
+const browser = await chromium.launch({
+  headless: true
+});
+
+const page = await browser.newPage();
+
+try {
+  const bookingUrl =
+    "https://book.jkokusai.co.jp/booking/recommender?code=019f83ee-4c90-7c5f-adef-c5b9401ae037&checkin=2027%2F01%2F30&checkout=2027%2F01%2F31&type=plan&is_day_use=false&adults=5&kids_tiers=%5B%5D&room_count=1&mcp_currency=JPY";
+
+  await page.goto(bookingUrl, {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
   });
+
+  const result = await page.evaluate(async (url) => {
+    const response = await fetch(url, {
+      credentials: "include",
+      headers: {
+        Accept: "application/json"
+      }
+    });
+
+    return {
+      status: response.status,
+      body: await response.text()
+    };
+  }, API_URL);
+
+  console.log("APIステータス:", result.status);
+  console.log("API Response:", result.body);
+
+  if (result.status !== 200) {
+    throw new Error(`APIエラー: HTTP ${result.status}`);
+  }
+
+  const data = JSON.parse(result.body);
+  // ここから下は既存の空室判定処理につなぐ
+} finally {
+  await browser.close();
+}
 
   console.log("HTTPステータス:", response.status);
 
