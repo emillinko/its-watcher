@@ -104,8 +104,21 @@ async function main() {
     const result = await apiResponse.json();
 
     const plans = result.plans || [];
-
+    
     console.log("取得したプラン数:", plans.length);
+    
+    if (plans.length > 0) {
+      console.log("===== 取得プラン詳細 =====");
+    
+      plans.forEach((plan, index) => {
+        console.log(`プラン ${index + 1}:`);
+        console.log(JSON.stringify(plan, null, 2));
+      });
+    
+      console.log("=========================");
+    } else {
+      console.log("現在、取得できるプランはありません");
+    }
 
     const available = plans.length > 0;
     const history = readHistory();
