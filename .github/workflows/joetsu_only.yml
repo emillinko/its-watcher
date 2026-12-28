@@ -25,6 +25,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install Playwright
+        run: npm install playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Check availability
         env:
           DISCORD_WEBHOOK_URL_PRIVATE: ${{ secrets.DISCORD_WEBHOOK_URL_PRIVATE }}
