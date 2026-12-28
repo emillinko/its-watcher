@@ -36,7 +36,7 @@ function readHistory() {
       return JSON.parse(fs.readFileSync(HISTORY_FILE, "utf8"));
     }
   } catch (error) {
-    console.log("通知履歴の読み込みに失敗。新規扱いにします");
+    console.log("通知履歴の読み込みに失敗しました");
   }
 
   return { available: false };
@@ -48,6 +48,70 @@ function saveHistory(history) {
     JSON.stringify(history, null, 2),
     "utf8"
   );
+}
+
+async function checkAdults(page, adults) {
+  console.log(`===== 大人${adults}名を検索 =====`);
+
+  const targetUrl = BOOKING_URL.replace(
+    "adults=5",
+    `adults=${adults}`
+  );
+
+  const apiResponsePromise = page.waitForResponse(
+    response => {
+      const url = decodeURIComponent(response.url());
+
+      return (
+        url.includes("/book/hotels/9365/rooms?") &&
+        url.includes("2027/01/30") &&
+        url.includes("2027/01/31") &&
+        url.includes("type=plan") &&
+        (
+          url.includes(`adults]=${adults}`) ||
+          url.includes(`adults=${adults}`)
+        )
+      );
+    },
+    { timeout: 60000 }
+  );
+
+  await page.goto(targetUrl, {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+
+  const apiResponse = await apiResponsePromise;
+
+  console.log(`大人${adults}名 APIステータス:`, apiResponse.status());
+
+  if (!apiResponse.ok()) {
+    const errorText = await apiResponse.text();
+
+    throw new Error(
+      `大人${adults}名 APIエラー: HTTP ${apiResponse.status()} ${errorText}`
+    );
+  }
+
+  const result = await apiResponse.json();
+  const plans = result.plans || [];
+
+  console.log(`大人${adults}名 プラン数:`, plans.length);
+
+  if (plans.length > 0) {
+    console.log(`大人${adults}名 取得プラン詳細:`);
+    plans.forEach((plan, index) => {
+      console.log(
+        `プラン${index + 1}:`,
+        JSON.stringify(plan)
+      );
+    });
+  }
+
+  return {
+    adults,
+    count: plans.length
+  };
 }
 
 async function main() {
@@ -68,75 +132,56 @@ async function main() {
 
     const page = await context.newPage();
 
-    console.log("予約ページを開いてAPI通信を待ちます");
+    const results = [];
 
-    const apiResponsePromise = page.waitForResponse(
-      response => {
-        const url = decodeURIComponent(response.url());
+    for (let adults = 1; adults <= 5; adults++) {
+      const result = await checkAdults(page, adults);
+      results.push(result);
+    }
 
-        return (
-          url.includes("/book/hotels/9365/rooms?") &&
-          url.includes("2027/01/30") &&
-          url.includes("2027/01/31") &&
-          url.includes("type=plan") &&
-          url.includes("adults")
-        );
-      },
-      { timeout: 60000 }
+    const availableResults = results.filter(
+      result => result.count > 0
     );
 
-    await page.goto(BOOKING_URL, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000
+    const available = availableResults.length > 0;
+
+    console.log("===== 全人数の検索結果 =====");
+
+    results.forEach(result => {
+      console.log(
+        `大人${result.adults}名: ${result.count}プラン`
+      );
     });
 
-    const apiResponse = await apiResponsePromise;
+    console.log(
+      "今回の空室判定:",
+      available ? "空室あり" : "空室なし"
+    );
 
-    console.log("APIステータス:", apiResponse.status());
-
-    if (!apiResponse.ok()) {
-      const errorText = await apiResponse.text();
-      throw new Error(
-        `APIエラー: HTTP ${apiResponse.status()} ${errorText}`
-      );
-    }
-
-    const result = await apiResponse.json();
-
-    const plans = result.plans || [];
-    
-    console.log("取得したプラン数:", plans.length);
-    
-    if (plans.length > 0) {
-      console.log("===== 取得プラン詳細 =====");
-    
-      plans.forEach((plan, index) => {
-        console.log(`プラン ${index + 1}:`);
-        console.log(JSON.stringify(plan, null, 2));
-      });
-    
-      console.log("=========================");
-    } else {
-      console.log("現在、取得できるプランはありません");
-    }
-
-    const available = plans.length > 0;
     const history = readHistory();
 
-    console.log("今回の空室判定:", available ? "空室あり" : "空室なし");
-
     if (available && !history.available) {
+      const details = availableResults
+        .map(result =>
+          `・大人${result.adults}名：${result.count}プラン`
+        )
+        .join("\n");
+
       const message =
         "【ホテルグリーンプラザ上越 空室通知】\n" +
         "2027年1月30日（土）チェックイン\n" +
         "2027年1月31日（日）チェックアウト\n" +
-        "大人5名・子ども0名・1室\n" +
-        `空室プランが見つかりました（${plans.length}件）\n` +
+        "子ども0名・1室\n\n" +
+        "予約可能なプランが見つかりました！\n" +
+        details +
+        "\n\n予約ページ：\n" +
         BOOKING_URL;
 
       await sendDiscord(message);
+
     } else if (available && history.available) {
-      console.log("通知済みのためDiscord通知をスキップします");
+      console.log("すでに通知済みのため通知をスキップします");
+
     } else {
       console.log("空室なし。通知は行いません");
     }
@@ -144,7 +189,7 @@ async function main() {
     saveHistory({
       available,
       checked_at: new Date().toISOString(),
-      plan_count: plans.length
+      results
     });
 
     console.log("通知履歴を保存しました");
