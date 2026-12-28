@@ -1,4 +1,4 @@
-
+```yaml
 name: Joetsu Hotel Check
 
 on:
@@ -38,7 +38,7 @@ jobs:
       - name: Save notification history
         run: |
           rm -rf node_modules
-          
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -53,9 +53,4 @@ jobs:
 
           git pull --rebase --autostash -X theirs origin main
           git push origin HEAD:main
-
-
-          git commit -m "Update Joetsu notification history"
-
-          git pull --rebase --autostash origin main
-          git push origin HEAD:main
+```
