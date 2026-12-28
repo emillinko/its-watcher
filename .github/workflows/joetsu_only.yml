@@ -52,4 +52,3 @@ jobs:
 
           git pull --rebase --autostash -X theirs origin main
           git push origin HEAD:main
-```
