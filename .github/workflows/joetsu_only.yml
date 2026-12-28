@@ -38,10 +38,18 @@ jobs:
 
       - name: Save notification history
         run: |
-          if ! git diff --quiet -- joetsu_notified.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add joetsu_notified.json
-            git commit -m "Update Joetsu notification history"
-            git push
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add joetsu_notified.json
+
+          if git diff --cached --quiet; then
+            echo "変更なし"
+            exit 0
           fi
+
+          git commit -m "Update Joetsu notification history"
+
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
