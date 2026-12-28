@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: joetsu-hotel-check
+  group: notification-history-save
   cancel-in-progress: false
 
 jobs:
@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -50,5 +52,23 @@ jobs:
 
           git commit -m "Update Joetsu notification history"
 
-          git pull --rebase --autostash -X theirs origin main
-          git push origin HEAD:main
+          for i in 1 2 3 4 5; do
+            echo "Push試行: $i回目"
+
+            git fetch origin main
+
+            if ! git rebase -X theirs origin/main; then
+              git rebase --abort
+              exit 1
+            fi
+
+            if git push origin HEAD:main; then
+              echo "Push成功"
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "Push失敗"
+          exit 1
