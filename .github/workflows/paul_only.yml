@@ -1,15 +1,14 @@
-
 name: PAUL Only
 
 on:
   workflow_dispatch:
 
-concurrency:
-  group: its-kenpo-check
-  cancel-in-progress: false
-
 permissions:
   contents: write
+
+concurrency:
+  group: notification-history-save
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -42,11 +41,33 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add paul_notified.json
+
           if git diff --cached --quiet; then
             echo "通知履歴に変更はありません"
-          else
-            git commit -m "Update PAUL notification history"
-            git pull --rebase origin main
-            git push
+            exit 0
           fi
+
+          git commit -m "Update PAUL notification history"
+
+          for i in 1 2 3 4 5; do
+            echo "Push試行: $i回目"
+
+            git fetch origin main
+
+            if ! git rebase -X theirs origin/main; then
+              git rebase --abort
+              exit 1
+            fi
+
+            if git push origin HEAD:main; then
+              echo "Push成功"
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "Push失敗"
+          exit 1
