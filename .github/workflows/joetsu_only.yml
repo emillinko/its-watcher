@@ -1,0 +1,41 @@
+name: Joetsu Hotel Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: joetsu-hotel-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Check availability
+        env:
+          DISCORD_WEBHOOK_URL_PRIVATE: ${{ secrets.DISCORD_WEBHOOK_URL_PRIVATE }}
+        run: node joetsu_check.js
+
+      - name: Save notification history
+        run: |
+          if ! git diff --quiet -- joetsu_notified.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add joetsu_notified.json
+            git commit -m "Update Joetsu notification history"
+            git push
+          fi
