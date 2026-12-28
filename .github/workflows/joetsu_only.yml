@@ -48,7 +48,7 @@ jobs:
             exit 0
           fi
 
-          git commit -m "Update Joetsu notification history
+          git commit -m "Update Joetsu notification history"
 
           git pull --rebase --autostash -X theirs origin main
           git push origin HEAD:main
