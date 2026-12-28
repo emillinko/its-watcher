@@ -1,5 +1,26 @@
 {
   "available": false,
-  "checked_at": "2026-12-28T13:46:03.389Z",
-  "plan_count": 0
+  "checked_at": "2026-12-28T13:50:21.786Z",
+  "results": [
+    {
+      "adults": 1,
+      "count": 0
+    },
+    {
+      "adults": 2,
+      "count": 0
+    },
+    {
+      "adults": 3,
+      "count": 0
+    },
+    {
+      "adults": 4,
+      "count": 0
+    },
+    {
+      "adults": 5,
+      "count": 0
+    }
+  ]
 }
