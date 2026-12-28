@@ -29,6 +29,13 @@ async function main() {
   console.log("HTTPステータス:", response.status);
 
   if (!response.ok) {
+    const errorBody = await response.text();
+  
+    console.log("===== APIエラー詳細 =====");
+    console.log("HTTP:", response.status);
+    console.log("Response:", errorBody);
+    console.log("Request URL:", API_URL);
+  
     throw new Error(`APIエラー: HTTP ${response.status}`);
   }
 
