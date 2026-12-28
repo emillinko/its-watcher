@@ -33,20 +33,44 @@ try {
     waitUntil: "domcontentloaded",
     timeout: 60000
   });
-
-  const result = await page.evaluate(async (url) => {
-    const response = await fetch(url, {
-      credentials: "include",
-      headers: {
-        Accept: "application/json"
-      }
-    });
-
-    return {
-      status: response.status,
-      body: await response.text()
-    };
-  }, API_URL);
+  
+  // 予約ページが実際に送信するAPIレスポンスを取得する
+  console.log("予約ページを開いてAPI通信を待ちます");
+  
+  const apiResponsePromise = page.waitForResponse(
+    response => {
+      const url = decodeURIComponent(response.url());
+  
+      return (
+        url.includes("/book/hotels/9365/rooms?") &&
+        url.includes("2027/01/30") &&
+        url.includes("2027/01/31") &&
+        url.includes("type=plan") &&
+        url.includes("adults")
+      );
+    },
+    { timeout: 60000 }
+  );
+  
+  await page.goto(bookingUrl, {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+  
+  const apiResponse = await apiResponsePromise;
+  
+  console.log("APIステータス:", apiResponse.status());
+  
+  if (!apiResponse.ok()) {
+    const errorText = await apiResponse.text();
+    throw new Error(
+      `APIエラー: HTTP ${apiResponse.status()} ${errorText}`
+    );
+  }
+  
+  const result = await apiResponse.json();
+  
+  console.log("取得したプラン数:", result.plans?.length ?? 0);
 
   console.log("APIステータス:", result.status);
   console.log("API Response:", result.body);
