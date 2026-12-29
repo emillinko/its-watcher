@@ -1,6 +1,6 @@
 {
-  "available": false,
-  "checked_at": "2026-12-29T02:16:42.244Z",
+  "available": true,
+  "checked_at": "2026-12-29T02:21:07.542Z",
   "results": [
     {
       "adults": 1,
@@ -8,19 +8,19 @@
     },
     {
       "adults": 2,
-      "count": 0
+      "count": 21
     },
     {
       "adults": 3,
-      "count": 0
+      "count": 21
     },
     {
       "adults": 4,
-      "count": 0
+      "count": 21
     },
     {
       "adults": 5,
-      "count": 0
+      "count": 21
     }
   ]
 }
