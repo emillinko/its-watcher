@@ -174,13 +174,11 @@ async function sendDiscord(slots) {
 async function fetchAvailability(
   page,
   info,
+  order,
   requestDate
 ) {
   console.log("");
   console.log("取得日: " + requestDate);
-
-  const order =
-    info.requestData.reservation.orders_attributes[0];
 
   const result = await page.evaluate(async (params) => {
     const query = new URLSearchParams();
@@ -323,7 +321,6 @@ async function selectMorningBuffet(page) {
   );
 
   if (!checked) {
-    // まず通常のラベルがあればラベルをクリック
     const label = page.locator(
       'label[for="' + checkboxId + '"]'
     );
@@ -333,10 +330,8 @@ async function selectMorningBuffet(page) {
       await label.first().isVisible()
     ) {
       console.log("表示されているラベルをクリックします");
-
       await label.first().click();
     } else {
-      // 非表示チェックボックスの場合はDOMのclickを実行
       console.log(
         "ラベルが見つからないためチェックボックスを直接操作します"
       );
@@ -415,7 +410,6 @@ async function selectMorningBuffet(page) {
 
       const params = new URLSearchParams(queryString);
 
-      // 認証トークンはログに出さない
       params.delete("authenticity_token");
 
       console.log("条件:", params.toString());
@@ -486,24 +480,42 @@ async function selectMorningBuffet(page) {
       };
     });
 
-    const order =
-      info.requestData.reservation.orders_attributes[0];
+    const orders =
+      info.requestData.reservation.orders_attributes;
 
-    if (!order || !order.menu_item_id) {
+    console.log("");
+    console.log("===== 注文情報の診断 =====");
+
+    console.log(
+      JSON.stringify(
+        orders.map((item, index) => ({
+          index: index,
+          menu_item_id: item.menu_item_id,
+          is_group_order: item.is_group_order
+        })),
+        null,
+        2
+      )
+    );
+
+    console.log("========================");
+
+    // メニューIDが存在する注文を探す
+    const order = orders.find(
+      item => item && item.menu_item_id
+    );
+
+    if (!order) {
       throw new Error(
-        "モーニングビュッフェのメニュー情報を取得できません"
+        "注文情報にmenu_item_idがありません"
       );
     }
 
-    console.log("予約情報確認:");
     console.log(
-      "大人人数:",
-      info.requestData.reservation.num_people_adult
-    );
-    console.log(
-      "メニューID:",
+      "使用するメニューID:",
       order.menu_item_id
     );
+
     console.log(
       "グループ注文:",
       order.is_group_order
@@ -576,6 +588,7 @@ async function selectMorningBuffet(page) {
       const slots = await fetchAvailability(
         page,
         info,
+        order,
         requestDate
       );
 
@@ -584,7 +597,6 @@ async function selectMorningBuffet(page) {
       let foundTargetDate = false;
 
       for (const date of returnedDates) {
-        // 今回の確認対象日以外は除外
         if (!targetDateSet.has(date)) {
           continue;
         }
@@ -618,8 +630,6 @@ async function selectMorningBuffet(page) {
               available: isAvailable
             };
           } else {
-            // 複数回の取得結果が異なる場合、
-            // いずれかで空席なら空席として扱う
             allSlots[key].available =
               allSlots[key].available || isAvailable;
           }
@@ -741,14 +751,12 @@ async function selectMorningBuffet(page) {
     // 通知履歴保存
     // =================================
 
-    // 未確認の日付は以前の履歴を残す
     const preservedKeys = previousKeys.filter((key) => {
       const date = key.slice(0, 10);
 
       return !confirmedDates.has(date);
     });
 
-    // 確認できた日付は現在の空席状態に更新
     const nextHistory = [
       ...new Set([
         ...preservedKeys,
