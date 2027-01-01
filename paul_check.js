@@ -361,6 +361,70 @@ async function selectMorningBuffet(page) {
 }
 
 // =====================================
+// 注文フォーム・API診断
+// =====================================
+
+async function diagnoseOrderForm(page) {
+  console.log("");
+  console.log("===== 注文フォームHTML診断 =====");
+
+  const formInfo = await page.evaluate(() => {
+    const inputs = Array.from(
+      document.querySelectorAll(
+        'input[name^="reservation[orders_attributes]"]'
+      )
+    );
+
+    return inputs.map(input => ({
+      name: input.name,
+      value: input.value,
+      type: input.type,
+      checked: input.checked,
+      disabled: input.disabled,
+      visible: !!(
+        input.offsetWidth ||
+        input.offsetHeight ||
+        input.getClientRects().length
+      ),
+      parentHTML:
+        input.parentElement?.outerHTML?.slice(0, 1500)
+    }));
+  });
+
+  console.log(JSON.stringify(formInfo, null, 2));
+
+  console.log("");
+  console.log("===== 注文情報API診断 =====");
+
+  const apiInfo = await page.evaluate(() => {
+    const reserveObj = window.Reserve;
+    const availabilityObj = window.OnlineAvailability;
+
+    let requestData = null;
+    let requestDataError = null;
+
+    try {
+      requestData = availabilityObj?.requestData?.() ?? null;
+    } catch (error) {
+      requestDataError = String(error);
+    }
+
+    return {
+      reserveExists: typeof reserveObj,
+      sanitizedFormData:
+        typeof reserveObj?.sanitizedFormData,
+      onlineAvailability: typeof availabilityObj,
+      requestData: requestData,
+      requestDataError: requestDataError
+    };
+  });
+
+  console.log(JSON.stringify(apiInfo, null, 2));
+
+  console.log("===== 診断終了 =====");
+}
+
+// =====================================
 // メイン処理
 // =====================================
 
@@ -466,9 +530,16 @@ async function selectMorningBuffet(page) {
     await page.waitForTimeout(2000);
 
     // =================================
+    // 注文フォーム診断
+    // =================================
+
+    await diagnoseOrderForm(page);
+
+    // =================================
     // 予約情報取得
     // =================================
 
+    console.log("");
     console.log("予約情報を取得します");
 
     const info = await page.evaluate(() => {
@@ -507,7 +578,7 @@ async function selectMorningBuffet(page) {
 
     if (!order) {
       throw new Error(
-        "注文情報にmenu_item_idがありません"
+        "注文情報にmenu_item_idがありません。上の診断結果を確認してください"
       );
     }
 
