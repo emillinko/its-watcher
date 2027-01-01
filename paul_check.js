@@ -1,4 +1,3 @@
-
 const { chromium } = require("playwright");
 const fs = require("fs");
 
@@ -6,13 +5,6 @@ const URL =
   "https://www.tablecheck.com/ja/shops/paul-yotsuya/reserve";
 
 const HISTORY_FILE = "paul_notified.json";
-const TARGET_TIMES = ["08:00", "08:30"];
-
-let manualCheckStarted = false;
-
-// =====================================
-// 日付関係
-// =====================================
 
 function formatDate(date) {
   const y = date.getFullYear();
@@ -49,33 +41,6 @@ function getTokyoDate() {
   );
 }
 
-function getTimeText(epoch) {
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).format(Number(epoch) * 1000);
-}
-
-function formatSlot(slot) {
-  const date = new Date(slot.epoch * 1000);
-
-  const dateText = new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short"
-  }).format(date);
-
-  return dateText + " " + getTimeText(slot.epoch);
-}
-
-// =====================================
-// 通知履歴
-// =====================================
-
 function loadHistory() {
   if (!fs.existsSync(HISTORY_FILE)) {
     return [];
@@ -86,9 +51,7 @@ function loadHistory() {
   );
 
   if (!Array.isArray(saved.slots)) {
-    throw new Error(
-      "通知履歴の形式が正しくありません"
-    );
+    throw new Error("通知履歴の形式が正しくありません");
   }
 
   return saved.slots;
@@ -107,9 +70,26 @@ function saveHistory(keys) {
   );
 }
 
-// =====================================
-// Discord通知
-// =====================================
+function formatSlot(slot) {
+  const date = new Date(slot.epoch * 1000);
+
+  const dateText = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short"
+  }).format(date);
+
+  const timeText = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+
+  return dateText + " " + timeText;
+}
 
 async function sendDiscord(slots) {
   const privateWebhook =
@@ -136,11 +116,8 @@ async function sendDiscord(slots) {
 
   lines.push("");
   lines.push(
-    "🔗 **[予約ページを開く](" +
-    reservationUrl +
-    ")**"
+    "🔗 **[予約ページを開く](" + reservationUrl + ")**"
   );
-
   lines.push(reservationUrl);
 
   const response = await fetch(privateWebhook, {
@@ -167,272 +144,12 @@ async function sendDiscord(slots) {
   console.log("Discord通知成功！");
 }
 
-// =====================================
-// 指定した1日分のAPI取得
-// =====================================
-
-async function fetchAvailability(
-  page,
-  info,
-  order,
-  requestDate
-) {
-  console.log("");
-  console.log("取得日: " + requestDate);
-
-  const result = await page.evaluate(async (params) => {
-    const query = new URLSearchParams();
-
-    query.append(
-      "authenticity_token",
-      params.token
-    );
-
-    query.append(
-      "reservation[num_people_adult]",
-      params.adult
-    );
-
-    query.append(
-      "reservation[num_people_baby]",
-      params.baby
-    );
-
-    query.append(
-      "reservation[orders_attributes][0][menu_item_id]",
-      params.menuId
-    );
-
-    query.append(
-      "reservation[orders_attributes][0][is_group_order]",
-      params.groupOrder
-    );
-
-    query.append(
-      "reservation[start_date]",
-      params.startDate
-    );
-
-    const apiUrl =
-      "/ja/shops/paul-yotsuya/available/timetable?" +
-      query.toString();
-
-    const response = await fetch(apiUrl, {
-      credentials: "same-origin"
-    });
-
-    const responseText = await response.text();
-
-    let body;
-
-    try {
-      body = JSON.parse(responseText);
-    } catch (error) {
-      body = null;
-    }
-
-    return {
-      status: response.status,
-      body: body,
-      responseText: responseText.slice(0, 1000)
-    };
-  }, {
-    token: info.token,
-    adult:
-      info.requestData.reservation.num_people_adult,
-    baby:
-      info.requestData.reservation.num_people_baby || "",
-    menuId: order.menu_item_id,
-    groupOrder: order.is_group_order,
-    startDate: requestDate
-  });
-
-  console.log("HTTP:", result.status);
-
-  if (result.status !== 200) {
-    throw new Error(
-      "APIエラー: " +
-      requestDate +
-      " HTTP " +
-      result.status
-    );
-  }
-
-  const slots = result.body?.data?.slots;
-
-  if (
-    !slots ||
-    typeof slots !== "object" ||
-    Array.isArray(slots)
-  ) {
-    throw new Error(
-      "空席データの形式が不正です: " +
-      requestDate +
-      " / " +
-      result.responseText
-    );
-  }
-
-  const returnedDates = Object.keys(slots).sort();
-
-  console.log(
-    "API返却日: " +
-    (result.body.queried_date || "不明")
-  );
-
-  console.log(
-    "返却された日付: " +
-    (returnedDates.join(", ") || "なし")
-  );
-
-  return slots;
-}
-
-// =====================================
-// モーニングビュッフェ選択
-// =====================================
-
-async function selectMorningBuffet(page) {
-  const checkboxId =
-    "reservation_orders_attributes_1_is_group_order";
-
-  const checkbox = page.locator("#" + checkboxId);
-
-  await checkbox.waitFor({
-    state: "attached",
-    timeout: 15000
-  });
-
-  console.log(
-    "チェックボックス数:",
-    await checkbox.count()
-  );
-
-  console.log(
-    "チェックボックス表示状態:",
-    await checkbox.isVisible()
-  );
-
-  let checked = await checkbox.isChecked();
-
-  console.log(
-    "選択前のチェック状態:",
-    checked
-  );
-
-  if (!checked) {
-    const label = page.locator(
-      'label[for="' + checkboxId + '"]'
-    );
-
-    if (
-      await label.count() > 0 &&
-      await label.first().isVisible()
-    ) {
-      console.log("表示されているラベルをクリックします");
-      await label.first().click();
-    } else {
-      console.log(
-        "ラベルが見つからないためチェックボックスを直接操作します"
-      );
-
-      await checkbox.evaluate((element) => {
-        element.click();
-      });
-    }
-  }
-
-  await page.waitForTimeout(1000);
-
-  checked = await checkbox.isChecked();
-
-  console.log(
-    "選択後のチェック状態:",
-    checked
-  );
-
-  if (!checked) {
-    throw new Error(
-      "モーニングビュッフェのチェックが入りませんでした"
-    );
-  }
-
-  console.log("モーニングビュッフェ選択成功");
-}
-
-// =====================================
-// 注文フォーム・API診断
-// =====================================
-
-async function diagnoseOrderForm(page) {
-  console.log("");
-  console.log("===== 注文フォームHTML診断 =====");
-
-  const formInfo = await page.evaluate(() => {
-    const inputs = Array.from(
-      document.querySelectorAll(
-        'input[name^="reservation[orders_attributes]"]'
-      )
-    );
-
-    return inputs.map(input => ({
-      name: input.name,
-      value: input.value,
-      type: input.type,
-      checked: input.checked,
-      disabled: input.disabled,
-      visible: !!(
-        input.offsetWidth ||
-        input.offsetHeight ||
-        input.getClientRects().length
-      ),
-      parentHTML:
-        input.parentElement?.outerHTML?.slice(0, 1500)
-    }));
-  });
-
-  console.log(JSON.stringify(formInfo, null, 2));
-
-  console.log("");
-  console.log("===== 注文情報API診断 =====");
-
-  const apiInfo = await page.evaluate(() => {
-    const reserveObj = window.Reserve;
-    const availabilityObj = window.OnlineAvailability;
-
-    let requestData = null;
-    let requestDataError = null;
-
-    try {
-      requestData = availabilityObj?.requestData?.() ?? null;
-    } catch (error) {
-      requestDataError = String(error);
-    }
-
-    return {
-      reserveExists: typeof reserveObj,
-      sanitizedFormData:
-        typeof reserveObj?.sanitizedFormData,
-      onlineAvailability: typeof availabilityObj,
-      requestData: requestData,
-      requestDataError: requestDataError
-    };
-  });
-
-  console.log(JSON.stringify(apiInfo, null, 2));
-
-  console.log("===== 診断終了 =====");
-}
-
-// =====================================
-// メイン処理
-// =====================================
-
 (async () => {
   let browser = null;
 
   try {
     console.log("PAULスクリプト開始");
+
     console.log("ブラウザ起動開始");
 
     browser = await chromium.launch({
@@ -445,43 +162,6 @@ async function diagnoseOrderForm(page) {
       locale: "ja-JP",
       timezoneId: "Asia/Tokyo"
     });
-
-    // =================================
-    // 通信リクエストの確認
-    // =================================
-
-    page.on("request", (request) => {
-      if (
-        !request.url().includes("/available/timetable")
-      ) {
-        return;
-      }
-
-      console.log("");
-      console.log(
-        "===== TableCheck通信リクエスト ====="
-      );
-
-      console.log(
-        "区分: " +
-        (manualCheckStarted
-          ? "スクリプト取得"
-          : "画面側")
-      );
-
-      const rawUrl = request.url();
-      const queryString = rawUrl.split("?")[1] || "";
-
-      const params = new URLSearchParams(queryString);
-
-      params.delete("authenticity_token");
-
-      console.log("条件:", params.toString());
-    });
-
-    // =================================
-    // TableCheck画面を開く
-    // =================================
 
     console.log("TableCheckに接続します");
 
@@ -503,13 +183,8 @@ async function diagnoseOrderForm(page) {
       console.log("お知らせの同意をクリックします");
 
       await agreement.first().click();
-
       await page.waitForTimeout(1000);
     }
-
-    // =================================
-    // 人数設定
-    // =================================
 
     console.log("人数を2名に設定します");
 
@@ -519,27 +194,34 @@ async function diagnoseOrderForm(page) {
 
     await page.waitForTimeout(1000);
 
-    // =================================
-    // モーニングビュッフェ選択
-    // =================================
+    // 現在の価格（3,630円）のメニューは注文0
+    console.log("現在のモーニングビュッフェを選択します");
 
-    console.log("モーニングビュッフェを選択します");
+    const buffetCheckbox = page.locator(
+      "#reservation_orders_attributes_0_is_group_order"
+    );
 
-    await selectMorningBuffet(page);
+    await buffetCheckbox.waitFor({
+      state: "attached",
+      timeout: 15000
+    });
+
+    console.log(
+      "選択前:",
+      await buffetCheckbox.isChecked()
+    );
+
+    if (!(await buffetCheckbox.isChecked())) {
+      await buffetCheckbox.check();
+    }
 
     await page.waitForTimeout(2000);
 
-    // =================================
-    // 注文フォーム診断
-    // =================================
+    console.log(
+      "選択後:",
+      await buffetCheckbox.isChecked()
+    );
 
-    await diagnoseOrderForm(page);
-
-    // =================================
-    // 予約情報取得
-    // =================================
-
-    console.log("");
     console.log("予約情報を取得します");
 
     const info = await page.evaluate(() => {
@@ -551,50 +233,26 @@ async function diagnoseOrderForm(page) {
       };
     });
 
-    const orders =
-      info.requestData.reservation.orders_attributes;
-
-    console.log("");
-    console.log("===== 注文情報の診断 =====");
+    console.log("===== 取得した注文情報 =====");
 
     console.log(
       JSON.stringify(
-        orders.map((item, index) => ({
-          index: index,
-          menu_item_id: item.menu_item_id,
-          is_group_order: item.is_group_order
-        })),
+        info.requestData.reservation.orders_attributes,
         null,
         2
       )
     );
 
-    console.log("========================");
+    const order =
+      info.requestData.reservation.orders_attributes[0];
 
-    // メニューIDが存在する注文を探す
-    const order = orders.find(
-      item => item && item.menu_item_id
-    );
-
-    if (!order) {
+    if (!order || !order.menu_item_id) {
       throw new Error(
-        "注文情報にmenu_item_idがありません。上の診断結果を確認してください"
+        "注文情報にmenu_item_idがありません。注文0の選択状態を確認してください"
       );
     }
 
-    console.log(
-      "使用するメニューID:",
-      order.menu_item_id
-    );
-
-    console.log(
-      "グループ注文:",
-      order.is_group_order
-    );
-
-    // =================================
-    // 対象期間
-    // =================================
+    console.log("選択されたメニューID:", order.menu_item_id);
 
     const today = getTokyoDate();
 
@@ -609,118 +267,171 @@ async function diagnoseOrderForm(page) {
 
     console.log("");
     console.log("====================================");
-    console.log(
-      "PAUL四谷 モーニングビュッフェ空席チェック"
-    );
-    console.log(
-      "対象期間: " + todayText + " ～ " + endText
-    );
+    console.log("PAUL四谷 モーニングビュッフェ空席チェック");
+    console.log("対象期間: " + todayText + " ～ " + endText);
     console.log("人数: 大人2名");
-    console.log("対象: 土日・朝食 08:00 / 08:30");
+    console.log("対象: 土日・朝食");
     console.log("====================================");
 
-    // =================================
-    // 土日の日付を1日ずつ作成
-    // =================================
+    const allSlots = {};
+    const requestDates = [];
 
-    const targetDates = [];
+    let queryDate = new Date(today);
 
-    for (
-      let date = new Date(today);
-      date <= endDate;
-      date = addDays(date, 1)
-    ) {
-      const day = date.getDay();
-
-      if (day === 0 || day === 6) {
-        targetDates.push(formatDate(date));
-      }
+    while (queryDate <= endDate) {
+      requestDates.push(formatDate(queryDate));
+      queryDate = addDays(queryDate, 7);
     }
 
-    const targetDateSet = new Set(targetDates);
-
+    console.log("週ごとの空席情報を取得します");
+    console.log("取得回数: " + requestDates.length);
     console.log("");
-    console.log("日付ごとに空席情報を取得します");
-    console.log("土日の日付数: " + targetDates.length);
-    console.log(
-      "確認する日付: " + targetDates.join(", ")
-    );
 
-    // =================================
-    // 日付ごとにAPIを取得
-    // =================================
+    for (let i = 0; i < requestDates.length; i++) {
+      const requestDate = requestDates[i];
 
-    const allSlots = {};
-    const confirmedDates = new Set();
+      console.log("取得中: " + requestDate);
 
-    manualCheckStarted = true;
+      const result = await page.evaluate(async (params) => {
+        const query = new URLSearchParams();
 
-    for (const requestDate of targetDates) {
-      const slots = await fetchAvailability(
-        page,
-        info,
-        order,
-        requestDate
+        query.append(
+          "authenticity_token",
+          params.token
+        );
+
+        query.append(
+          "reservation[num_people_adult]",
+          params.adult
+        );
+
+        query.append(
+          "reservation[num_people_baby]",
+          params.baby
+        );
+
+        query.append(
+          "reservation[orders_attributes][0][menu_item_id]",
+          params.menuId
+        );
+
+        query.append(
+          "reservation[orders_attributes][0][is_group_order]",
+          params.groupOrder
+        );
+
+        query.append(
+          "reservation[start_date]",
+          params.startDate
+        );
+
+        const apiUrl =
+          "/ja/shops/paul-yotsuya/available/timetable?" +
+          query.toString();
+
+        const response = await fetch(apiUrl, {
+          credentials: "same-origin"
+        });
+
+        let data = {};
+
+        try {
+          data = await response.json();
+        } catch (error) {
+          data = {};
+        }
+
+        return {
+          status: response.status,
+          data: data
+        };
+      }, {
+        token: info.token,
+        adult: info.requestData.reservation.num_people_adult,
+        baby:
+          info.requestData.reservation.num_people_baby || "",
+        menuId: order.menu_item_id,
+        groupOrder: order.is_group_order,
+        startDate: requestDate
+      });
+
+      if (result.status !== 200) {
+        throw new Error(
+          "APIエラー: " +
+          requestDate +
+          " HTTP " +
+          result.status
+        );
+      }
+
+      if (
+        !result.data ||
+        !result.data.data ||
+        !result.data.data.slots
+      ) {
+        throw new Error(
+          "空席データが取得できません: " + requestDate
+        );
+      }
+
+      const slots = result.data.data.slots;
+
+      console.log(
+        "  取得した日付一覧: " +
+        Object.keys(slots).join(", ")
       );
 
-      const returnedDates = Object.keys(slots);
+      if (requestDate === "2027-01-24") {
+        console.log("===== 1月24日 API生データ =====");
+        console.log(
+          JSON.stringify(slots[requestDate], null, 2)
+        );
+      }
 
-      let foundTargetDate = false;
+      console.log(
+        "  返却日: " +
+        (result.data.queried_date || "不明") +
+        " / 日付数: " +
+        Object.keys(slots).length
+      );
 
-      for (const date of returnedDates) {
-        if (!targetDateSet.has(date)) {
+      for (const date in slots) {
+        if (date < todayText || date > endText) {
           continue;
         }
 
-        foundTargetDate = true;
-        confirmedDates.add(date);
+        const dateParts = date.split("-");
 
-        const daySlots = slots[date] || {};
+        const dateObject = new Date(
+          Number(dateParts[0]),
+          Number(dateParts[1]) - 1,
+          Number(dateParts[2])
+        );
 
-        for (const epoch in daySlots) {
-          const slot = daySlots[epoch];
+        const day = dateObject.getDay();
 
-          if (!slot || slot.meal !== "breakfast") {
-            continue;
-          }
+        if (day !== 0 && day !== 6) {
+          continue;
+        }
 
-          const time = getTimeText(epoch);
+        for (const epoch in slots[date]) {
+          const slot = slots[date][epoch];
 
-          if (!TARGET_TIMES.includes(time)) {
+          if (slot.meal !== "breakfast") {
             continue;
           }
 
           const key = date + "_" + epoch;
-          const isAvailable = slot.available === true;
 
-          if (!allSlots[key]) {
-            allSlots[key] = {
-              key: key,
-              date: date,
-              epoch: Number(epoch),
-              available: isAvailable
-            };
-          } else {
-            allSlots[key].available =
-              allSlots[key].available || isAvailable;
-          }
+          allSlots[key] = {
+            key: key,
+            date: date,
+            epoch: Number(epoch),
+            available: slot.available === true
+          };
         }
       }
-
-      if (!foundTargetDate) {
-        console.log(
-          "指定日 " +
-          requestDate +
-          " のデータは返却されませんでした"
-        );
-      }
-
-      await page.waitForTimeout(300);
     }
-
-    // =================================
-    // 空席結果
-    // =================================
 
     console.log("");
     console.log("========== 空席結果 ==========");
@@ -735,50 +446,19 @@ async function diagnoseOrderForm(page) {
       return slot.available;
     });
 
-    for (const slot of results) {
+    for (const slot of availableSlots) {
       console.log(
-        formatSlot(slot) +
-        " / available: " +
-        slot.available
+        formatSlot(slot) + " ← 空きあり"
       );
     }
 
-    if (results.length === 0) {
-      console.log(
-        "対象時間の空席データを取得できませんでした"
-      );
+    if (availableSlots.length === 0) {
+      console.log("空きは見つかりませんでした");
     }
-
-    const missingDates = targetDates.filter((date) => {
-      return !confirmedDates.has(date);
-    });
 
     console.log("");
-    console.log(
-      "確認できた土日の日付数: " +
-      confirmedDates.size +
-      " / " +
-      targetDates.length
-    );
-
-    console.log(
-      "データ未確認の日付: " +
-      (missingDates.join(", ") || "なし")
-    );
-
-    console.log(
-      "取得した対象時間枠数: " +
-      results.length
-    );
-
-    console.log(
-      "現在の空席数: " +
-      availableSlots.length
-    );
-
-    // =================================
-    // 通知履歴との比較
-    // =================================
+    console.log("取得した朝食枠数: " + results.length);
+    console.log("現在の空席数: " + availableSlots.length);
 
     console.log("通知履歴を読み込みます");
 
@@ -793,56 +473,20 @@ async function diagnoseOrderForm(page) {
       return !previousSet.has(slot.key);
     });
 
-    console.log(
-      "通知済みデータ: " +
-      previousKeys.length +
-      "件"
-    );
-
-    console.log(
-      "新しく出た空席数: " +
-      newSlots.length
-    );
-
-    // =================================
-    // Discord通知
-    // =================================
+    console.log("通知済みデータ: " + previousKeys.length + "件");
+    console.log("新しく出た空席数: " + newSlots.length);
 
     if (newSlots.length > 0) {
-      console.log(
-        "新しい空席をDiscordに通知します"
-      );
+      console.log("新しい空席をDiscordに通知します");
 
       await sendDiscord(newSlots);
     } else {
       console.log("新しい空席はありません");
     }
 
-    // =================================
-    // 通知履歴保存
-    // =================================
+    saveHistory(currentKeys);
 
-    const preservedKeys = previousKeys.filter((key) => {
-      const date = key.slice(0, 10);
-
-      return !confirmedDates.has(date);
-    });
-
-    const nextHistory = [
-      ...new Set([
-        ...preservedKeys,
-        ...currentKeys
-      ])
-    ];
-
-    saveHistory(nextHistory);
-
-    console.log(
-      "通知履歴を保存しました: " +
-      nextHistory.length +
-      "件"
-    );
-
+    console.log("通知履歴を保存しました");
     console.log("====================================");
     console.log("チェック終了");
 
