@@ -291,6 +291,81 @@ async function fetchAvailability(
 }
 
 // =====================================
+// モーニングビュッフェ選択
+// =====================================
+
+async function selectMorningBuffet(page) {
+  const checkboxId =
+    "reservation_orders_attributes_1_is_group_order";
+
+  const checkbox = page.locator("#" + checkboxId);
+
+  await checkbox.waitFor({
+    state: "attached",
+    timeout: 15000
+  });
+
+  console.log(
+    "チェックボックス数:",
+    await checkbox.count()
+  );
+
+  console.log(
+    "チェックボックス表示状態:",
+    await checkbox.isVisible()
+  );
+
+  let checked = await checkbox.isChecked();
+
+  console.log(
+    "選択前のチェック状態:",
+    checked
+  );
+
+  if (!checked) {
+    // まず通常のラベルがあればラベルをクリック
+    const label = page.locator(
+      'label[for="' + checkboxId + '"]'
+    );
+
+    if (
+      await label.count() > 0 &&
+      await label.first().isVisible()
+    ) {
+      console.log("表示されているラベルをクリックします");
+
+      await label.first().click();
+    } else {
+      // 非表示チェックボックスの場合はDOMのclickを実行
+      console.log(
+        "ラベルが見つからないためチェックボックスを直接操作します"
+      );
+
+      await checkbox.evaluate((element) => {
+        element.click();
+      });
+    }
+  }
+
+  await page.waitForTimeout(1000);
+
+  checked = await checkbox.isChecked();
+
+  console.log(
+    "選択後のチェック状態:",
+    checked
+  );
+
+  if (!checked) {
+    throw new Error(
+      "モーニングビュッフェのチェックが入りませんでした"
+    );
+  }
+
+  console.log("モーニングビュッフェ選択成功");
+}
+
+// =====================================
 // メイン処理
 // =====================================
 
@@ -392,9 +467,7 @@ async function fetchAvailability(
 
     console.log("モーニングビュッフェを選択します");
 
-    await page.locator(
-      "#reservation_orders_attributes_1_is_group_order"
-    ).check({ force: true });
+    await selectMorningBuffet(page);
 
     await page.waitForTimeout(2000);
 
@@ -421,6 +494,20 @@ async function fetchAvailability(
         "モーニングビュッフェのメニュー情報を取得できません"
       );
     }
+
+    console.log("予約情報確認:");
+    console.log(
+      "大人人数:",
+      info.requestData.reservation.num_people_adult
+    );
+    console.log(
+      "メニューID:",
+      order.menu_item_id
+    );
+    console.log(
+      "グループ注文:",
+      order.is_group_order
+    );
 
     // =================================
     // 対象期間
@@ -547,7 +634,6 @@ async function fetchAvailability(
         );
       }
 
-      // 連続アクセスを少しだけ間隔を空ける
       await page.waitForTimeout(300);
     }
 
