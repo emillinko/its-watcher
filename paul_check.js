@@ -194,7 +194,7 @@ async function sendDiscord(slots) {
 
     await page.waitForTimeout(1000);
 
-    // 現在の価格（3,630円）のメニューは注文0
+    // 現在の価格3,630円のメニューは注文0
     console.log("現在のモーニングビュッフェを選択します");
 
     const buffetCheckbox = page.locator(
@@ -211,16 +211,24 @@ async function sendDiscord(slots) {
       await buffetCheckbox.isChecked()
     );
 
+    // labelがクリックを受け取るためDOMから直接クリック
     if (!(await buffetCheckbox.isChecked())) {
-      await buffetCheckbox.check();
+      await buffetCheckbox.evaluate((element) => {
+        element.click();
+      });
     }
 
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(1500);
 
-    console.log(
-      "選択後:",
-      await buffetCheckbox.isChecked()
-    );
+    const selected = await buffetCheckbox.isChecked();
+
+    console.log("選択後:", selected);
+
+    if (!selected) {
+      throw new Error(
+        "現在のモーニングビュッフェ（3,630円）を選択できませんでした"
+      );
+    }
 
     console.log("予約情報を取得します");
 
